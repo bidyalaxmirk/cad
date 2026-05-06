@@ -1,0 +1,81 @@
+const chatWindow = document.getElementById("chatWindow");
+const chatForm = document.getElementById("chatForm");
+const chatInput = document.getElementById("chatInput");
+const quickActions = document.getElementById("quickActions");
+const copySummaryBtn = document.getElementById("copySummary");
+
+const userId = `user-${Math.random().toString(36).slice(2, 10)}`;
+
+function appendMessage(text, role) {
+  const msg = document.createElement("div");
+  msg.className = `msg ${role}`;
+  msg.textContent = text;
+  chatWindow.appendChild(msg);
+  chatWindow.scrollTop = chatWindow.scrollHeight;
+}
+
+async function sendMessage(message) {
+  appendMessage(message, "user");
+
+  try {
+    const response = await fetch("/api/chat", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ userId, message })
+    });
+
+    const data = await response.json();
+    appendMessage(data.reply || "No response received.", "bot");
+  } catch (_error) {
+    appendMessage("Network error. Please try again.", "bot");
+  }
+}
+
+chatForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const message = chatInput.value.trim();
+  if (!message) return;
+
+  chatInput.value = "";
+  await sendMessage(message);
+});
+
+quickActions.addEventListener("click", async (event) => {
+  const target = event.target;
+  if (!(target instanceof HTMLButtonElement)) return;
+
+  const query = target.getAttribute("data-query");
+  if (!query) return;
+
+  await sendMessage(query);
+});
+
+copySummaryBtn.addEventListener("click", async () => {
+  const duration = document.getElementById("duration").value.trim();
+  const severity = document.getElementById("severity").value.trim();
+  const medications = document.getElementById("medications").value.trim();
+  const notes = document.getElementById("notes").value.trim();
+
+  const summary = [
+    "Medical Visit Summary",
+    `Duration: ${duration || "N/A"}`,
+    `Severity: ${severity || "N/A"}`,
+    `Medicines: ${medications || "N/A"}`,
+    `Notes: ${notes || "N/A"}`
+  ].join("\n");
+
+  try {
+    await navigator.clipboard.writeText(summary);
+    copySummaryBtn.textContent = "Copied";
+    setTimeout(() => {
+      copySummaryBtn.textContent = "Copy Summary";
+    }, 1200);
+  } catch (_error) {
+    appendMessage("Could not copy summary. Please copy manually.", "bot");
+  }
+});
+
+appendMessage(
+  "Hello, I am MediAssist. Please share your symptoms, and I can provide general guidance. For emergencies, call emergency services immediately.",
+  "bot"
+);
